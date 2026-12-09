@@ -13,6 +13,9 @@ diag/
 # Assistant instructions, local only
 CLAUDE.md
 
+# Private companion repository (cloned here, published separately)
+private/
+
 # Steinberg ASIO SDK: downloaded locally, not committed
 ASIOSDK/
 asiosdk/

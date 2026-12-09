@@ -48,6 +48,16 @@ add_library(pod_ctl_core STATIC
   ctl/src/hub_protocol.cpp)
 target_include_directories(pod_ctl_core PUBLIC ctl/include)
 
+# ControlHub: owner of the control interface, named-pipe relay (Windows).
+add_library(pod_ctl STATIC
+  ctl/src/control_hub.cpp
+  ctl/src/pipe_server.cpp)
+target_include_directories(pod_ctl PRIVATE engine/src)
+target_link_libraries(pod_ctl PUBLIC pod_ctl_core PRIVATE advapi32)
+
+add_executable(pod-hub hub/pod_hub.cpp)
+target_link_libraries(pod-hub PRIVATE pod_ctl)
+
 enable_testing()
 add_executable(control-framing-test tests/control_framing_test.cpp)
 target_link_libraries(control-framing-test PRIVATE pod_ctl_core)

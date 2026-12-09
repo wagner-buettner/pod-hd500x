@@ -201,6 +201,11 @@ def k255(v):
     return f"{round(k)}/255" if abs(k - round(k)) < 1e-3 else f"{v:.4f}"
 
 
+def is_monitor(msg):
+    """Monitor level message (subsystem 0x04, not the editor protocol)."""
+    return len(msg.data) >= 12 and msg.word0 == 0x41040002 and msg.word1 == 0x00130004
+
+
 def describe(msg):
     """Human-readable summary of one message."""
     d = msg.data
@@ -208,8 +213,7 @@ def describe(msg):
         return f"short message ({len(d)} B)"
     w0, w1 = msg.word0, msg.word1
     size = ((w0 & 0xFFFF) + 1) * 4
-    # Monitor level (host subsystem 0x41/0x04, not the editor protocol).
-    if w0 == 0x41040002 and w1 == 0x00130004 and len(d) >= 12:
+    if is_monitor(msg):
         level = struct.unpack_from("<f", d, 8)[0]
         return f"MONITOR_LEVEL level={level:.3f}"
     sub = (w0 >> 16) & 0xFF
@@ -301,7 +305,14 @@ def main(argv=None):
             incomplete += 1
         if args.cmd is not None and msg.cmd != args.cmd:
             continue
-        key = f"{msg.direction} 0x{msg.cmd:02x} {CMD_NAMES.get(msg.cmd, '?')}" if msg.cmd is not None else f"{msg.direction} ?"
+        if msg.cmd is None:
+            key = f"{msg.direction} ?"
+        elif is_monitor(msg):
+            key = f"{msg.direction} MONITOR_LEVEL"
+        elif len(msg.data) >= 4 and ((msg.word0 >> 16) & 0xFF) != 0x0A:
+            key = f"{msg.direction} other subsystem w0={msg.word0:08x}"
+        else:
+            key = f"{msg.direction} 0x{msg.cmd:02x} {CMD_NAMES.get(msg.cmd, '?')}"
         if msg.complete:
             counts[key] += 1
         if not args.summary:

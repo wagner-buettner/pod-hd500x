@@ -126,8 +126,15 @@ sends the monitor level, 64-byte reads on 0x81).
   20 s run. Consequences:
   - exactly one process may own interface 1; the named semaphore must guard
     it, since libusbK will not;
-  - `bulkIo` must never wait without a bound after an abort (to fix in
-    Phase 2: bounded wait, then `CancelIoEx`, and report an error).
+  - `bulkIo` must never wait without a bound after an abort (fixed in
+    Phase 2: bounded wait, then the request is abandoned).
+- **`UsbK_AbortPipe` cancels only the request the driver is working on, not
+  the ones queued behind it** (Phase 2, 2026-12-09). pod-hub keeps 4 reads
+  pending on 0x81; one abort completed only the oldest, and the other 3 were
+  still pending after 1 s. Aborting again for each request, oldest first,
+  completes all of them (3 clean shutdowns in a row). This also explains
+  the S1 hang: pod-host's abort cancelled the spike's read, which was ahead
+  in the queue, and pod-host's own read stayed pending.
 - **(a) Split ownership works for audio.** `hub_spike` (monitor level every
   5 s, 33 sends, 0 failures) plus `pod-host --no-control --seconds 150
   --delay 70`: the tone was audible after 70 s of digital silence and stayed

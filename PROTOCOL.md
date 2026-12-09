@@ -105,7 +105,7 @@ packets are concatenated per line):
   Phase 1 S3).
 - The whole burst took about 105 ms and did not disturb audio.
 
-## Sharing the device between processes (Phase 1 S1, 2026-12-09, in progress)
+## Sharing the device between processes (Phase 1 S1, 2026-12-09)
 
 Tools: `pod-host --no-control` (audio only, interface 1 not claimed) and
 `tools/hub_spike.py` (python-libusb1 on libusbK, claims interface 1 only,
@@ -128,6 +128,51 @@ sends the monitor level, 64-byte reads on 0x81).
     it, since libusbK will not;
   - `bulkIo` must never wait without a bound after an abort (to fix in
     Phase 2: bounded wait, then `CancelIoEx`, and report an error).
+- **(a) Split ownership works for audio.** `hub_spike` (monitor level every
+  5 s, 33 sends, 0 failures) plus `pod-host --no-control --seconds 150
+  --delay 70`: the tone was audible after 70 s of digital silence and stayed
+  stable (user, by ear). Audio stats were clean (0 underruns, 0 starvations,
+  0 late OUT). So the monitor level message works from any process; the
+  audio process does not need interface 1.
+- **(c) EP 0x81 packets are not broadcast.** With `pod-host` (512-byte reads)
+  and `hub_spike` (64-byte reads) both reading while the EXP pedal moved,
+  each packet went to exactly one reader, whichever request was queued
+  first: 1008 / 852 reads, interleaved (longest run of one reader: 5). A
+  message can therefore be split across two processes. In this order too,
+  pod-host's control thread hung after an abort ~39 s in (the spike read got
+  `USBErrorIO` at the same moment); audio kept streaming cleanly, and the
+  process hung at exit while joining that thread.
+- **(d) The control channel works without any audio stream**: 927 packets
+  in 60 s, 12 monitor sends, 0 errors, interface 0 never claimed.
+- **(e) Monitor resends have no visible side effect**: one send per second
+  for 60 s, twice; no change on the display, LEDs or sound (user), no reply
+  on 0x81, 0 failures.
+- Short reads: a 512-byte read returns at the end of each short packet, so
+  pod-host's reads also carried exactly one packet (max 24 bytes) here.
+  Full 64-byte packets (PresetLoad) concatenate in one read, as seen in the
+  driver log.
+
+### Editor protocol, our observations (S1 (d), 2026-12-09)
+
+Unsolicited messages with the spike alone (no audio), firmware 2.62. All have
+`word0 = 0x080A00xx` and `word1 = (CMD << 24) | 0x4000`.
+
+- **CMD 0x35 = expression pedal position (confirmed).** Payload `0, idx,
+  f32`; idx 1 while EXP 1 is active, then idx 2 after a toe-switch click,
+  back to 1 after another click; values are k/255. About 10 messages per
+  pedal movement step.
+- **Toe-switch click** (also switches the active EXP): one burst within
+  ~20 ms: `0x16` (setting by id), `0x13` (bypass: block index 4 then 11,
+  state 1/0), `0x2D`, `0x2E`, `0x2F` (parameter value, heel and toe for that
+  block: `0x3F100001`-style ids, heel 0.0, toe 1.0).
+- **Amp knob on the pedal**: a stream of `0x2D` (7 words: `0, block, 1,
+  param id 0x3F100005, f32 value`), one message per knob step.
+- **Preset change on the pedal**: `0x23`, `0x2C` (5), `0x27` (preset
+  number), then `0x01` PresetLoad with the whole preset (see above).
+- **The pedal splits messages at arbitrary byte offsets across packets.** A
+  first packet (`t=1`) may carry only 4 data bytes (word0), with word1 in
+  the next `t=4` packet. Reassembly must work on the byte stream, using `t=1` as the message
+  start and `(word0 & 0xFFFF) + 1` words as the length.
 
 ## Control channel (bulk `0x01` / `0x81`, interface 1)
 

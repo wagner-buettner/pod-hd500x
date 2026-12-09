@@ -84,6 +84,27 @@ on the device. Examples (hex):
 
 To be decoded in phase 2.
 
+### Preset change on the pedal pushes the whole preset (seen 2026-12-09)
+
+During a Reaper session the user changed preset on the pedal. With no host
+request, the driver's 0x81 reader logged (reads are 512 bytes, so several USB
+packets are concatenated per line):
+
+```
+08 00 01 00 01 00 0a 08 00 40 00 23                       CMD 0x23, no payload
+0c 00 01 00 02 00 0a 08 00 40 00 2c 05 00 00 00          CMD 0x2C, value 5
+0c 00 01 00 02 00 0a 08 00 40 00 27 29 00 00 00          CMD 0x27, value 0x29 (41)
+3c 00 01 00 01 04 0a 08 00 40 00 01 <16-char name> ...   CMD 0x01 PresetLoad, continued in t=4 packets
+```
+
+- `word0` of the PresetLoad = `0x080A0401`: 0x402 words = 4104 bytes, matching
+  the 8-byte header + 4096-byte preset body described by hd500-editor.
+- The body starts with the 16-character preset name (space padded).
+- 0x23 / 0x2C / 0x27 are notification commands in hd500-editor's table; the
+  0x27 value 41 is likely the preset index, 0x2C the setlist (to confirm in
+  Phase 1 S3).
+- The whole burst took about 105 ms and did not disturb audio.
+
 ## Control channel (bulk `0x01` / `0x81`, interface 1)
 
 Chunked messages. Known message, from Linux `podhd_set_monitor_level()`:

@@ -144,6 +144,13 @@ class Framing(unittest.TestCase):
         out = self.feed(packetize(q), "OUT")
         self.assertIn("PRESET_QUERY (0x00) host->pedal 12 B edit buffer", d.describe(out[0]))
 
+    def test_reply_to_host_request(self):
+        # Seen through pod-hub 2026-12-09: STATUS_RESP for id 9 (set) = 5.
+        pkt = bytes.fromhex("14 00 01 00 04 00 0a 08 01 40 00 22 00 00 00 00 09 00 00 00 05 00 00 00")
+        out = self.feed([pkt])
+        self.assertEqual(d.describe(out[0]),
+                         "STATUS_RESP (0x22) pedal->host (reply to client 1) 20 B status id=9 value=5")
+
     def test_garbage(self):
         out = self.feed([bytes([4, 0, 4, 0, 1, 2, 3, 4])])          # orphan continuation
         self.assertEqual(len(out), 1)

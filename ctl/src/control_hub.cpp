@@ -189,6 +189,13 @@ public:
                           packets.size());
             log_(b);
         }
+        // Never queue for later: after a replug the pedal must not receive
+        // stale commands. Clients time out and retry, as they do on a lost reply.
+        if (!present_.load()) {
+            ++txFailures_;
+            if (cfg_.verbose) log_("client " + std::to_string(client) + ": message dropped, POD not present");
+            return;
+        }
         OutMsg m;
         m.client = client;
         m.packets = std::move(packets);

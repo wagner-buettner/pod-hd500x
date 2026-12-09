@@ -219,9 +219,16 @@ def describe(msg):
     sub = (w0 >> 16) & 0xFF
     if sub != 0x0A:
         return f"unknown subsystem w0={w0:08x} w1={w1:08x}"
-    from_pedal = (w0 >> 24) == 0x08 and (w1 & 0xFFFF) == 0x4000
-    to_pedal = (w0 >> 24) == 0x40 and (w1 & 0xFFFF) == 0x0801
-    addr = "pedal->host" if from_pedal else "host->pedal" if to_pedal else f"addr w0={w0 >> 24:02x} w1={w1 & 0xFFFF:04x}"
+    # Pedal -> host: w1 low half 0x4000 for notifications, 0x40cc for replies
+    # (cc = the client byte of the request, 0x01 for editors).
+    from_pedal = (w0 >> 24) == 0x08 and (w1 & 0xFF00) == 0x4000
+    to_pedal = (w0 >> 24) == 0x40 and (w1 & 0xFF00) == 0x0800
+    if from_pedal:
+        addr = "pedal->host" + (f" (reply to client {w1 & 0xFF})" if w1 & 0xFF else "")
+    elif to_pedal:
+        addr = "host->pedal"
+    else:
+        addr = f"addr w0={w0 >> 24:02x} w1={w1 & 0xFFFF:04x}"
     cmd = msg.cmd
     name = CMD_NAMES.get(cmd, "?")
     head = f"{name} (0x{cmd:02x}) {addr} {size} B"
@@ -242,8 +249,8 @@ def describe(msg):
             detail = f"setting=0x{w[2]:x} vtype={vt} value={val}"
         elif cmd in (0x27, 0x2C) and len(w) >= 1:
             detail = f"{'preset' if cmd == 0x27 else 'set'}={w[0]}"
-        elif cmd == 0x22 and len(w) >= 2:
-            detail = f"status id={w[0]} value={w[1]}"
+        elif cmd == 0x22 and len(w) >= 3:
+            detail = f"status id={w[1]} value={w[2]}"
         elif cmd in (0x20,) and len(w) >= 3:
             detail = f"status id={w[1]} value={w[2]}"
         elif cmd in (0x21, 0x28) and len(w) >= 1:

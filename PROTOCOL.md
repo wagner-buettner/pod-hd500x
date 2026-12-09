@@ -152,6 +152,18 @@ sends the monitor level, 64-byte reads on 0x81).
   Full 64-byte packets (PresetLoad) concatenate in one read, as seen in the
   driver log.
 
+### hd500-editor in direct USB mode (S2, 2026-12-09)
+
+- hd500-editor 0.2.17 (node `usb` 2.14, libusb) connects directly through
+  the libusbK binding: claims interface 1, clears halt on 0x01/0x81, and on
+  close releases it and **resets the USB port**.
+- First audio open right after the editor closed (port reset ~10 s earlier):
+  pod-host's open and monitor message succeeded, then **all 64 IN iso
+  transfers failed at once** (30 ms, "POD disconnected"). A second run ~20 s
+  later streamed normally. Seen once; not yet reproduced. To check in
+  Phase 3 (a DAW opening the driver right after an editor exits): retry the
+  stream start once, or reset pipe 0x86 at open.
+
 ### Editor protocol, our observations (S1 (d), 2026-12-09)
 
 Unsolicited messages with the spike alone (no audio), firmware 2.62. All have

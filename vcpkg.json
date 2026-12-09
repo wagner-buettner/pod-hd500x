@@ -1,0 +1,9 @@
+{
+  "name": "pod-hd500x-open",
+  "version-string": "0.1.0",
+  "description": "User-mode USB audio host and ASIO driver for the Line 6 POD HD500X (libusb + libusbK).",
+  "dependencies": [
+    "libusb"
+  ],
+  "builtin-baseline": "5cad5d02c2d9e42995c440b56e9a99a9e164fe05"
+}

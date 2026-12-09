@@ -1,0 +1,23 @@
+# Build output
+build/
+out/
+dist/
+vcpkg_installed/
+.vs/
+CMakeUserPresets.json
+*.user
+
+# Local test output (WAV captures, logs with machine-specific details)
+diag/
+
+# Assistant instructions, local only
+CLAUDE.md
+
+# Steinberg ASIO SDK: downloaded locally, not committed
+ASIOSDK/
+asiosdk/
+
+# Python
+__pycache__/
+*.pyc
+.venv/

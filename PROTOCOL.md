@@ -190,6 +190,28 @@ Unsolicited messages with the spike alone (no audio), firmware 2.62. All have
   param id 0x3F100005, f32 value`), one message per knob step.
 - **Preset change on the pedal**: `0x23`, `0x2C` (5), `0x27` (preset
   number), then `0x01` PresetLoad with the whole preset (see above).
+- **Front-panel controls, one group at a time (S3, 2026-12-09, preset
+  User 1 11B, hub_spike only, no audio):**
+  - FS1-FS4: one `0x13` BYPASS per press, nothing else. In this preset
+    FS1-FS4 toggled blocks 4, 5, 6, 7 (the mapping comes from the preset's
+    footswitch assignments).
+  - TAP (8 taps at two tempos): **no message at all**.
+  - Amp DRIVE knob: `0x2D` on block 0, param `0x3F100003`; BASS: param
+    `0x3F100000`; about 40-60 messages per second of turning, values 0.0-1.0.
+    The ids match hd500-editor's catalog (Bass `…00`, Mid `…01`, Treble
+    `…02`, Drive `…03`, Presence `…04`, Volume `…05`).
+  - MASTER knob: **no message** (global output level, not a preset
+    parameter).
+- **Open question:** in one 75 s recording right after hd500-editor had
+  closed (and reset the USB port), the pedal sent nothing at all during a
+  session where the user was asked to operate FS, TAP and knobs (not
+  confirmed that the actions happened in that window). After a read-only `STATUS_QUERY` (set
+  and preset ids, answered normally with `0x22`) the next recordings were
+  normal. Possibly the pedal sends no notifications after a port reset until
+  a host request arrives. Not reproduced yet; relevant for the hub (send one
+  query after open?).
+- Replies to host requests carry the client byte back: `STATUS_RESP` w1 =
+  `0x22004001` (notifications: `…4000`).
 - **The pedal splits messages at arbitrary byte offsets across packets.** A
   first packet (`t=1`) may carry only 4 data bytes (word0), with word1 in
   the next `t=4` packet. Reassembly must work on the byte stream, using `t=1` as the message

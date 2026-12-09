@@ -58,6 +58,7 @@ struct Options {
     double delay = 0.0;         // seconds of silence before the tone
     double monitorEvery = 0.0;  // resend the monitor level every S seconds (0 = never)
     bool listenCtrl = true;     // log messages arriving on EP 0x81
+    bool claimControl = true;   // false: leave interface 1 to another process
     bool dither = false;        // add +-1 LSB so the output is never digital zero
     int usbLog = 0;
     pod::Backend backend = pod::Backend::Usbk;
@@ -83,6 +84,8 @@ void usage() {
         "  --delay S       play silence for S seconds before the tone\n"
         "  --monitor-every S  resend the monitor level message every S seconds\n"
         "  --no-ctrl       do not listen on the control endpoint (EP 0x81)\n"
+        "  --no-control    do not claim interface 1 at all (no monitor message, no\n"
+        "                  EP 0x81 reader): another process owns the control channel\n"
         "  --dither        add +-1 LSB (-138 dBFS) so playback is never digital zero\n"
         "  --diag DIR      output folder (default: <project>/diag)\n");
 }
@@ -112,6 +115,7 @@ bool parseArgs(int argc, char** argv, Options& o) {
         else if (a == "--delay") o.delay = std::atof(next("--delay"));
         else if (a == "--monitor-every") o.monitorEvery = std::atof(next("--monitor-every"));
         else if (a == "--no-ctrl") o.listenCtrl = false;
+        else if (a == "--no-control") o.claimControl = false;
         else if (a == "--dither") o.dither = true;
         else if (a == "--diag") o.diagDir = next("--diag");
         else if (a == "--backend") {
@@ -369,6 +373,13 @@ int main(int argc, char** argv) {
     cfg.outTransfers = opt.outFlight;
     cfg.monitorLevel = opt.monitorPct < 0 ? -1.0f : static_cast<float>(opt.monitorPct / 100.0);
     cfg.usbLogLevel = opt.usbLog;
+    cfg.claimControl = opt.claimControl;
+    if (!opt.claimControl) {
+        opt.listenCtrl = false;
+        opt.monitorEvery = 0.0;
+        log.line("--no-control: interface 1 left to another process (no monitor message, "
+                 "no EP 0x81 reader)");
+    }
     std::string err;
     if (!engine.open(cfg, err)) {
         log.line("error: " + err);

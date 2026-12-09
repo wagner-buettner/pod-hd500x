@@ -132,7 +132,7 @@ bool LibusbEngine::open(const EngineConfig& cfg, std::string& error) {
          std::to_string(boosted));
     if (cfg_.usbLogLevel > 0) libusb_set_option(ctx_, LIBUSB_OPTION_LOG_LEVEL, cfg_.usbLogLevel);
 
-    if (!device_.open(ctx_, cfg_.monitorLevel, error)) {
+    if (!device_.open(ctx_, cfg_.monitorLevel, error, cfg_.claimControl)) {
         close();
         return false;
     }

@@ -47,9 +47,11 @@ public:
     PodDevice(const PodDevice&) = delete;
     PodDevice& operator=(const PodDevice&) = delete;
 
-    // Opens the POD, selects interface 0 alt 1, claims interface 1 and, if
-    // monitorLevel >= 0, sends the monitor level message (0.0 - 1.0).
-    bool open(libusb_context* ctx, float monitorLevel, std::string& error);
+    // Opens the POD, selects interface 0 alt 1, claims interface 1 (unless
+    // claimControl is false) and, if monitorLevel >= 0 and interface 1 is
+    // claimed, sends the monitor level message (0.0 - 1.0).
+    bool open(libusb_context* ctx, float monitorLevel, std::string& error,
+              bool claimControl = true);
 
     // Returns to alt 0 and releases everything. Tolerates a missing device.
     void close();

@@ -185,14 +185,17 @@ bool UsbkEngine::open(const EngineConfig& cfg, std::string& error) {
         return false;
     }
 
-    if (!k.UsbK_ClaimInterface(handle_, kCtrlInterface, FALSE)) {
+    if (!cfg_.claimControl) {
+        log_("control interface not claimed (claimControl=false): no monitor level message");
+    } else if (!k.UsbK_ClaimInterface(handle_, kCtrlInterface, FALSE)) {
         error = winError("claim control interface", GetLastError());
         close();
         return false;
+    } else {
+        ctrlClaimed_ = true;
     }
-    ctrlClaimed_ = true;
 
-    if (cfg_.monitorLevel >= 0.0f) {
+    if (ctrlClaimed_ && cfg_.monitorLevel >= 0.0f) {
         drainControl("before", 2);
         if (!sendMonitorLevel(cfg_.monitorLevel, true)) {
             error = "monitor level message failed";
@@ -313,6 +316,7 @@ int UsbkEngine::bulkIo(UCHAR pipe, uint8_t* buf, int len, unsigned timeoutMs, bo
 }
 
 bool UsbkEngine::sendMonitorLevel(float level01, bool logIt) {
+    if (!ctrlClaimed_) return false;
     uint8_t msg[kMonitorLevelMsgBytes];
     buildMonitorLevelMessage(level01, msg);
     const int r = bulkIo(kEpCtrlOut, msg, sizeof msg, 1000, true);
@@ -333,6 +337,7 @@ bool UsbkEngine::sendMonitorLevel(float level01, bool logIt) {
 }
 
 int UsbkEngine::readControl(uint8_t* buf, int len, unsigned timeoutMs) {
+    if (!ctrlClaimed_) return -1;
     return bulkIo(kEpCtrlIn, buf, len, timeoutMs, false);
 }
 

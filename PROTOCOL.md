@@ -105,6 +105,30 @@ packets are concatenated per line):
   Phase 1 S3).
 - The whole burst took about 105 ms and did not disturb audio.
 
+## Sharing the device between processes (Phase 1 S1, 2026-12-09, in progress)
+
+Tools: `pod-host --no-control` (audio only, interface 1 not claimed) and
+`tools/hub_spike.py` (python-libusb1 on libusbK, claims interface 1 only,
+sends the monitor level, 64-byte reads on 0x81).
+
+- Each process works alone: `hub_spike` claims interface 1 and sends the
+  monitor level without errors with no audio stream; `pod-host --no-control`
+  streams cleanly without interface 1.
+- **(b) libusbK does not enforce exclusive interface claims.** A second
+  process claims interface 1 without error while another holds it, in both
+  orders, and both can write the monitor level message.
+- **Two readers on EP 0x81 break each other.** Spike first, then a normal
+  `pod-host`: pod-host's 100 ms drain read on 0x81 timed out and it called
+  `UsbK_AbortPipe(0x81)`. That aborted the spike's pending read in the other
+  process (`USBErrorIO`), and pod-host itself then blocked forever in
+  `UsbK_GetOverlappedResult(..., bWait=TRUE)` (reproduced 3 times; killed
+  after 8-30 s). The reverse order (pod-host first) did not hang in a
+  20 s run. Consequences:
+  - exactly one process may own interface 1; the named semaphore must guard
+    it, since libusbK will not;
+  - `bulkIo` must never wait without a bound after an abort (to fix in
+    Phase 2: bounded wait, then `CancelIoEx`, and report an error).
+
 ## Control channel (bulk `0x01` / `0x81`, interface 1)
 
 Chunked messages. Known message, from Linux `podhd_set_monitor_level()`:

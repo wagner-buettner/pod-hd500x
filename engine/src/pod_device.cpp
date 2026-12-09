@@ -38,7 +38,8 @@ PodDevice::PodDevice(LogFn log) : log_(std::move(log)) {}
 
 PodDevice::~PodDevice() { close(); }
 
-bool PodDevice::open(libusb_context* ctx, float monitorLevel, std::string& error) {
+bool PodDevice::open(libusb_context* ctx, float monitorLevel, std::string& error,
+                     bool claimControl) {
     handle_ = libusb_open_device_with_vid_pid(ctx, kVid, kPid);
     if (!handle_) {
         error = "POD HD500X not found or not openable (POD on? libusbK bound via Zadig?)";
@@ -87,6 +88,10 @@ bool PodDevice::open(libusb_context* ctx, float monitorLevel, std::string& error
         return false;
     }
 
+    if (!claimControl) {
+        log_("control interface not claimed (claimControl=false): no monitor level message");
+        return true;
+    }
     if (int r = libusb_claim_interface(handle_, kCtrlInterface); r != 0) {
         error = usbError("claim control interface", r);
         close();
@@ -107,6 +112,7 @@ bool PodDevice::open(libusb_context* ctx, float monitorLevel, std::string& error
 }
 
 bool PodDevice::sendMonitorLevel(float level01, bool logIt) {
+    if (!ctrlClaimed_) return false;
     uint8_t msg[kMonitorLevelMsgBytes];
     buildMonitorLevelMessage(level01, msg);
     int sent = 0;
@@ -124,6 +130,7 @@ bool PodDevice::sendMonitorLevel(float level01, bool logIt) {
 }
 
 int PodDevice::readControl(uint8_t* buf, int len, unsigned timeoutMs) {
+    if (!ctrlClaimed_) return -1;
     int got = 0;
     const int r = libusb_bulk_transfer(handle_, kEpCtrlIn, buf, len, &got, timeoutMs);
     if (r == LIBUSB_ERROR_TIMEOUT) return got;

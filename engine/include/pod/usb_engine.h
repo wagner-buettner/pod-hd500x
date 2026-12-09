@@ -45,6 +45,9 @@ struct EngineConfig {
                                  // absorbs Windows completion stalls, see PROTOCOL.md)
     int outTransfers = 8;        // OUT transfers in flight (adds outTransfers x packets/8 ms of output latency)
     float monitorLevel = 1.0f;   // 0.0 - 1.0; negative = do not send
+    bool claimControl = true;    // claim interface 1 (control EPs 0x01/0x81). When false,
+                                 // another process owns control: no monitor message is
+                                 // sent and sendMonitorLevel/readControl fail.
     size_t ringFrames = 16384;   // capacity of each ring
     int usbLogLevel = 0;         // libusb log level (0 = none .. 4 = debug); libusb backend only
 };

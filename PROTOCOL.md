@@ -166,13 +166,22 @@ sends the monitor level, 64-byte reads on 0x81).
 
 ### Editor protocol, our observations (S1 (d), 2026-12-09)
 
+Decoder: `py tools/pod_ctl_decode.py [--summary] [--hex] LOG...` reads driver
+logs, pod-host logs, hub_spike logs, hub traces or raw hex and prints the
+reassembled messages (tests: `py -I -m unittest discover -s tests`).
+
 Unsolicited messages with the spike alone (no audio), firmware 2.62. All have
 `word0 = 0x080A00xx` and `word1 = (CMD << 24) | 0x4000`.
 
 - **CMD 0x35 = expression pedal position (confirmed).** Payload `0, idx,
   f32`; idx 1 while EXP 1 is active, then idx 2 after a toe-switch click,
-  back to 1 after another click; values are k/255. About 10 messages per
-  pedal movement step.
+  back to 1 after another click; values are k/255 and cover the whole range
+  0-255 (heel 0, toe 255). Not in hd500-editor's command table.
+- **Setting `0x1C` (CMD 0x16, vtype 0) follows the toe switch**: value 1
+  when the click made EXP 2 active, 0 when it went back to EXP 1. Likely the
+  "active EXP" state. hd500-editor treats `0x1C` as a save signal
+  (`SAVE_SIGNAL`, "also seen when saving"); worth reporting upstream once
+  confirmed.
 - **Toe-switch click** (also switches the active EXP): one burst within
   ~20 ms: `0x16` (setting by id), `0x13` (bypass: block index 4 then 11,
   state 1/0), `0x2D`, `0x2E`, `0x2F` (parameter value, heel and toe for that

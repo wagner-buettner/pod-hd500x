@@ -290,27 +290,55 @@ void UsbkEngine::freeTransfers() {
 // ---------------------------------------------------------------------------
 // Control endpoints
 
+// The request uses its own heap buffer and OVERLAPPED. After a timeout the
+// pipe is aborted and the wait for the completion is bounded too: when two
+// processes use the same pipe, an abort from one can leave the other's
+// request pending forever (PROTOCOL.md, S1). Such a request is abandoned
+// (its memory is leaked on purpose, since the kernel may still write to it)
+// instead of blocking the caller forever.
 int UsbkEngine::bulkIo(UCHAR pipe, uint8_t* buf, int len, unsigned timeoutMs, bool write) {
     if (!handle_) return -static_cast<int>(ERROR_INVALID_HANDLE);
+    if (len <= 0) return 0;
+    constexpr DWORD kAbortWaitMs = 1000;
+    struct Request {
+        OVERLAPPED o{};
+        std::vector<uint8_t> data;
+    };
     Api& k = api();
-    OVERLAPPED o{};
-    o.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
-    if (!o.hEvent) return -static_cast<int>(GetLastError());
-    BOOL r = write ? k.UsbK_WritePipe(handle_, pipe, buf, static_cast<UINT>(len), nullptr, &o)
-                   : k.UsbK_ReadPipe(handle_, pipe, buf, static_cast<UINT>(len), nullptr, &o);
+    auto req = std::make_unique<Request>();
+    req->data.assign(static_cast<size_t>(len), 0);
+    if (write) std::memcpy(req->data.data(), buf, static_cast<size_t>(len));
+    req->o.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    if (!req->o.hEvent) return -static_cast<int>(GetLastError());
+    BOOL r = write ? k.UsbK_WritePipe(handle_, pipe, req->data.data(), static_cast<UINT>(len), nullptr, &req->o)
+                   : k.UsbK_ReadPipe(handle_, pipe, req->data.data(), static_cast<UINT>(len), nullptr, &req->o);
     if (!r && GetLastError() != ERROR_IO_PENDING) {
         const DWORD e = GetLastError();
-        CloseHandle(o.hEvent);
+        CloseHandle(req->o.hEvent);
         return -static_cast<int>(e);
     }
-    const DWORD w = WaitForSingleObject(o.hEvent, timeoutMs);
-    if (w != WAIT_OBJECT_0) k.UsbK_AbortPipe(handle_, pipe);
+    DWORD w = WaitForSingleObject(req->o.hEvent, timeoutMs);
+    const bool timedOut = w != WAIT_OBJECT_0;
+    if (timedOut) {
+        k.UsbK_AbortPipe(handle_, pipe);
+        w = WaitForSingleObject(req->o.hEvent, kAbortWaitMs);
+        if (w != WAIT_OBJECT_0) {
+            char line[128];
+            std::snprintf(line, sizeof line,
+                          "control pipe 0x%02x: request still pending %lu ms after abort; abandoned",
+                          pipe, static_cast<unsigned long>(kAbortWaitMs));
+            log_(line);
+            (void)req.release();  // the kernel may still complete it
+            return -static_cast<int>(ERROR_SEM_TIMEOUT);
+        }
+    }
     UINT got = 0;
-    const BOOL ok = k.UsbK_GetOverlappedResult(handle_, &o, &got, TRUE);
+    const BOOL ok = k.UsbK_GetOverlappedResult(handle_, &req->o, &got, FALSE);
     const DWORD e = ok ? 0 : GetLastError();
-    CloseHandle(o.hEvent);
+    CloseHandle(req->o.hEvent);
+    if (!write && got > 0) std::memcpy(buf, req->data.data(), std::min<size_t>(got, static_cast<size_t>(len)));
     if (ok) return static_cast<int>(got);
-    if (w != WAIT_OBJECT_0 || e == ERROR_OPERATION_ABORTED || e == ERROR_SEM_TIMEOUT)
+    if (timedOut || e == ERROR_OPERATION_ABORTED || e == ERROR_SEM_TIMEOUT)
         return write ? -static_cast<int>(ERROR_SEM_TIMEOUT) : static_cast<int>(got);
     return -static_cast<int>(e);
 }

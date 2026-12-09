@@ -67,4 +67,4 @@ Third-party components: THIRD-PARTY-NOTICES.txt.
 This project is not affiliated with Line 6, Yamaha Guitar Group or
 Steinberg. ASIO is a trademark of Steinberg Media Technologies GmbH.
 
-Author: Wagner Buettner - https://www.linkedin.com/in/wagner-buettner/
+Author: Wagner Büttner - https://www.linkedin.com/in/wagner-buettner/

@@ -3,7 +3,7 @@
 An open, user-mode ASIO driver for the **Line 6 POD HD500X** on Windows 11,
 written from scratch on top of **libusbK**.
 
-Created by **Wagner Buettner**:
+Created by **Wagner Büttner**:
 [LinkedIn](https://www.linkedin.com/in/wagner-buettner/).
 
 **[Download the driver (latest release)](https://github.com/wagner-buettner/pod-hd500x/releases/latest)**.
@@ -159,7 +159,7 @@ software of Steinberg Media Technologies GmbH.
 
 ## Author
 
-**Wagner Buettner**:
+**Wagner Büttner**:
 [linkedin.com/in/wagner-buettner](https://www.linkedin.com/in/wagner-buettner/)
 
 Bug reports and test results from other POD HD500X owners are welcome in the

@@ -42,6 +42,17 @@ add_library(pod_usb STATIC
 target_include_directories(pod_usb PUBLIC engine/include)
 target_link_libraries(pod_usb PUBLIC libusb::libusb avrt)
 
+# Control channel: framing, reassembly and hub JSON (pure C++, no Windows).
+add_library(pod_ctl_core STATIC
+  ctl/src/control_framing.cpp
+  ctl/src/hub_protocol.cpp)
+target_include_directories(pod_ctl_core PUBLIC ctl/include)
+
+enable_testing()
+add_executable(control-framing-test tests/control_framing_test.cpp)
+target_link_libraries(control-framing-test PRIVATE pod_ctl_core)
+add_test(NAME control_framing COMMAND control-framing-test)
+
 # Step 1: console full-duplex host.
 add_executable(pod-host host/pod_host.cpp)
 target_link_libraries(pod-host PRIVATE pod_usb)

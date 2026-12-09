@@ -202,14 +202,6 @@ Unsolicited messages with the spike alone (no audio), firmware 2.62. All have
     `…02`, Drive `…03`, Presence `…04`, Volume `…05`).
   - MASTER knob: **no message** (global output level, not a preset
     parameter).
-- **Open question:** in one 75 s recording right after hd500-editor had
-  closed (and reset the USB port), the pedal sent nothing at all during a
-  session where the user was asked to operate FS, TAP and knobs (not
-  confirmed that the actions happened in that window). After a read-only `STATUS_QUERY` (set
-  and preset ids, answered normally with `0x22`) the next recordings were
-  normal. Possibly the pedal sends no notifications after a port reset until
-  a host request arrives. Not reproduced yet; relevant for the hub (send one
-  query after open?).
 - Replies to host requests carry the client byte back: `STATUS_RESP` w1 =
   `0x22004001` (notifications: `…4000`).
 - **The pedal splits messages at arbitrary byte offsets across packets.** A
